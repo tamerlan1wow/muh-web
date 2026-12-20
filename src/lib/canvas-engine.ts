@@ -130,6 +130,17 @@ export function renderPaintingToCanvas(
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
 
+  const drawCover = () => {
+    const iw = img.naturalWidth || w;
+    const ih = img.naturalHeight || h;
+    const scale = Math.max(w / iw, h / ih);
+    const sw = w / scale;
+    const sh = h / scale;
+    const sx = (iw - sw) * 0.5;
+    const sy = (ih - sh) * 0.5;
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+  };
+
   const drawProcessed = () => {
     ctx.save();
     ctx.filter = [
@@ -139,7 +150,7 @@ export function renderPaintingToCanvas(
       `hue-rotate(${adjustments.hue}deg)`,
       `sepia(${adjustments.sepia}%)`,
     ].join(" ");
-    ctx.drawImage(img, 0, 0, w, h);
+    drawCover();
     ctx.restore();
 
     // Color temperature / warmth overlay
@@ -239,7 +250,7 @@ export function renderPaintingToCanvas(
     ctx.beginPath();
     ctx.rect(0, 0, splitX, h);
     ctx.clip();
-    ctx.drawImage(img, 0, 0, w, h);
+    drawCover();
     ctx.restore();
 
     // Divider line

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import { Cormorant_Garamond, Inter } from "next/font/google";
 import "./globals.css";
 
@@ -33,7 +32,6 @@ export default function RootLayout({
     >
       <body className="min-h-full bg-[#F7F5F0] text-[#18181A] font-sans selection:bg-[#F5DE6B] selection:text-[#18181A]">
         {children}
-        <Script src="https://js.puter.com/v2/" strategy="afterInteractive" />
       </body>
     </html>
   );

@@ -34,19 +34,6 @@ import ExhibitionModal from "@/components/ExhibitionModal";
 import ProjectReportModal from "@/components/ProjectReportModal";
 import GalleryDrawer from "@/components/GalleryDrawer";
 
-declare global {
-  interface Window {
-    puter?: {
-      ai?: {
-        txt2img: (
-          prompt: string,
-          options?: Record<string, unknown>
-        ) => Promise<HTMLImageElement>;
-      };
-    };
-  }
-}
-
 const STORAGE_KEY = "atelier_minimal_paintings_v2";
 
 function getNowMs(): number {
@@ -67,58 +54,6 @@ const GRID_CYCLE: { id: GridOverlay; label: string }[] = [
   { id: "golden", label: "Золотое сечение" },
   { id: "center", label: "Оси" },
 ];
-
-async function decodeImageElement(
-  imgEl: HTMLImageElement
-): Promise<{
-  dataUrl: string;
-  width: number;
-  height: number;
-  img: HTMLImageElement;
-}> {
-  const src = imgEl.src;
-  if (!src) {
-    throw new Error("Генератор вернул пустое изображение");
-  }
-
-  const loadedImg = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const fresh = new Image();
-    if (src.startsWith("http://") || src.startsWith("https://")) {
-      fresh.crossOrigin = "anonymous";
-    }
-    fresh.onload = () => resolve(fresh);
-    fresh.onerror = () =>
-      reject(new Error("Не удалось декодировать сгенерированное изображение"));
-    fresh.src = src;
-  });
-
-  const width = loadedImg.naturalWidth || 1024;
-  const height = loadedImg.naturalHeight || 1024;
-
-  if (src.startsWith("data:image/")) {
-    return { dataUrl: src, width, height, img: loadedImg };
-  }
-
-  try {
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.drawImage(loadedImg, 0, 0, width, height);
-      return {
-        dataUrl: canvas.toDataURL("image/png"),
-        width,
-        height,
-        img: loadedImg,
-      };
-    }
-  } catch {
-    // keep raw src if cross-origin
-  }
-
-  return { dataUrl: src, width, height, img: loadedImg };
-}
 
 export default function HomePage() {
   const [prompt, setPrompt] = useState("");
@@ -338,81 +273,7 @@ export default function HomePage() {
         throw new Error(data.error || "Не удалось сгенерировать картину");
       }
 
-      let imageDataUrl = data.imageDataUrl as string | undefined;
-      let width = (data.width as number) || 1024;
-      let height = (data.height as number) || 1024;
-      let modelName = (data.modelName as string) || "FLUX.1-schnell";
-      let preloadedImg: HTMLImageElement | null = null;
-
-      if (data.useClientFlux) {
-        let puterApi = window.puter?.ai;
-        if (!puterApi) {
-          for (let i = 0; i < 15; i++) {
-            await new Promise((r) => setTimeout(r, 200));
-            if (window.puter?.ai) {
-              puterApi = window.puter.ai;
-              break;
-            }
-          }
-        }
-
-        if (puterApi?.txt2img) {
-          const ratioParts = targetRatio.split(":").map(Number);
-          const ratioObj =
-            ratioParts.length === 2 && ratioParts[0] && ratioParts[1]
-              ? { w: ratioParts[0], h: ratioParts[1] }
-              : { w: 1, h: 1 };
-
-          let imgEl: HTMLImageElement;
-          try {
-            imgEl = await puterApi.txt2img(data.finalPrompt, {
-              model: "black-forest-labs/FLUX.1-schnell",
-              ratio: ratioObj,
-              seed: freshSeed,
-            });
-          } catch {
-            imgEl = await puterApi.txt2img(data.finalPrompt, {
-              ratio: ratioObj,
-              seed: freshSeed,
-            });
-          }
-
-          const decoded = await decodeImageElement(imgEl);
-          imageDataUrl = decoded.dataUrl;
-          width = decoded.width;
-          height = decoded.height;
-          preloadedImg = decoded.img;
-          modelName = "FLUX.1-schnell";
-        } else {
-          const fallbackRes = await fetch("/api/generate", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            cache: "no-store",
-            body: JSON.stringify({
-              prompt: targetPrompt,
-              styleId: targetStyle,
-              compositionId,
-              paletteId,
-              lightingId,
-              aspectRatioId: targetRatio,
-              seed: freshSeed,
-              forceServerFlux: true,
-            }),
-          });
-          const fallbackData = await fallbackRes.json();
-          if (!fallbackRes.ok || !fallbackData.imageDataUrl) {
-            throw new Error(
-              fallbackData.error || "Не удалось сгенерировать картину"
-            );
-          }
-          imageDataUrl = fallbackData.imageDataUrl;
-          width = fallbackData.width;
-          height = fallbackData.height;
-          modelName = fallbackData.modelName || "FLUX.1-schnell";
-        }
-      }
-
-      if (!imageDataUrl) {
+      if (!data.imageDataUrl) {
         throw new Error("Пустой ответ от генератора");
       }
 
@@ -424,29 +285,24 @@ export default function HomePage() {
         originalPrompt: data.originalPrompt,
         translatedPrompt: data.translatedPrompt,
         finalPrompt: data.finalPrompt,
-        modelName,
+        modelName: data.modelName || "FLUX.1-schnell",
         styleId: data.styleId,
         compositionId: data.compositionId,
         paletteId: data.paletteId,
         lightingId: data.lightingId,
         aspectRatioId: data.aspectRatioId,
-        width,
-        height,
+        width: data.width || 1024,
+        height: data.height || 1024,
         seed: data.seed || freshSeed,
-        imageDataUrl,
+        imageDataUrl: data.imageDataUrl,
         createdAt: new Date().toISOString(),
         generationMs: getNowMs() - startedAt,
         adjustments: { ...DEFAULT_ADJUSTMENTS },
         strokes: [],
       };
 
-      if (preloadedImg) {
-        imageRef.current = preloadedImg;
-        setLoadedArtworkId(newId);
-      } else {
-        imageRef.current = null;
-        setLoadedArtworkId(null);
-      }
+      imageRef.current = null;
+      setLoadedArtworkId(null);
 
       persistArtworks((prev) => [created, ...prev]);
       setActiveId(newId);

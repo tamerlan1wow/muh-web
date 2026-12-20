@@ -22,8 +22,7 @@ npm run dev
 
 1. Загрузите репозиторий на GitHub.
 2. Откройте [vercel.com/new](https://vercel.com/new) и импортируйте репозиторий.
-3. **Обязательные переменные окружения не требуются** — сайт работает сразу бесплатно через Puter.js (`FLUX.1-schnell`).
-4. *(Опционально)* Для генерации через собственный бесплатный **Cloudflare Workers AI** (~100+ картинок в день без окна входа и без привязки карты) добавьте в **Project Settings → Environment Variables**:
+3. Добавьте бесплатные ключи **Cloudflare Workers AI** (карта не нужна, 10 000 нейронов в день = ~100+ картинок `FLUX.1-schnell` ежедневно, без окон входа) в **Project Settings → Environment Variables**:
    - `CLOUDFLARE_ACCOUNT_ID`
    - `CLOUDFLARE_API_TOKEN`
-5. Нажмите **Deploy**.
+4. Нажмите **Deploy**.

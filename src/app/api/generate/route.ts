@@ -108,7 +108,6 @@ async function generateViaCloudflareFlux(
     body: JSON.stringify({
       prompt,
       steps: 4,
-      seed,
     }),
     signal: AbortSignal.timeout(35000),
     cache: "no-store",
@@ -178,7 +177,9 @@ async function generateViaFluxSpace(
 
   const sseText = await sseRes.text();
   if (sseText.includes("event: error")) {
-    throw new Error("Сервер FLUX временно занят. Попробуйте ещё раз.");
+    throw new Error(
+      "Дневной лимит публичного сервера временно исчерпан. Добавьте бесплатные ключи Cloudflare Workers AI в .env.local (до 100+ картинок в день без карты)."
+    );
   }
 
   const match = sseText.match(/"url"\s*:\s*"([^"]+)"/);
@@ -244,7 +245,7 @@ export async function POST(req: NextRequest) {
 
     const finalPrompt = promptParts.join(", ");
 
-    // Priority 1: Cloudflare Workers AI FLUX.1-schnell (10,000 free neurons/day, ~100+ imgs/day, no login)
+    // Priority 1: Cloudflare Workers AI FLUX.1-schnell (10,000 free neurons/day, ~100+ imgs/day, no login, no card)
     const cfAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
     const cfApiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
     if (cfAccountId && cfApiToken) {
@@ -272,25 +273,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Priority 2: Direct browser FLUX.1-schnell via Puter.js (zero keys needed)
-    if (!body.forceServerFlux) {
-      return NextResponse.json({
-        useClientFlux: true,
-        originalPrompt: rawPrompt,
-        translatedPrompt,
-        finalPrompt,
-        seed,
-        width: ratio.width,
-        height: ratio.height,
-        styleId: style.id,
-        compositionId: composition.id,
-        paletteId: palette.id,
-        lightingId: lighting.id,
-        aspectRatioId: ratio.id,
-      });
-    }
-
-    // Fallback: Server-side HuggingFace FLUX.1-schnell
+    // Priority 2: Server-side HuggingFace FLUX.1-schnell (no login popups, no Puter)
     const spaceRes = await generateViaFluxSpace(
       finalPrompt,
       seed,
